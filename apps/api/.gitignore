@@ -1,1 +1,15 @@
 .env
+/node_modules
+/dist
+/build
+/logs
+/tmp
+/cache
+/coverage
+/docs
+/examples
+/tests
+/tmp
+/cache
+/coverage
+/docs
