@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 function loadLocalEnv() {
   let text: string;
@@ -31,7 +31,12 @@ loadLocalEnv();
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
+    seed: "node prisma/seed.ts",
+  },
+  // Optional so that `prisma generate` also works without a .env file.
   datasource: {
-    url: env("DATABASE_URL"),
+    url: process.env.DATABASE_URL ?? "",
   },
 });

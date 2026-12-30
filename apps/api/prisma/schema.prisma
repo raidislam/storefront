@@ -5,3 +5,166 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Enum values shared with packages/contracts must stay identical.
+// src/prisma-contracts.spec.ts checks this.
+enum UserRole {
+  SUPERADMIN
+  STORE_OWNER
+}
+
+enum Platform {
+  SHOPIFY
+  WOOCOMMERCE
+}
+
+enum SupportLogStatus {
+  RESOLVED
+  ESCALATED
+  SKIPPED
+  FAILED
+}
+
+enum AddonKey {
+  DROPSHIPPING
+}
+
+enum AddonTier {
+  LITE
+  PRO
+}
+
+enum SecretKind {
+  LLM_API_KEY
+  PLATFORM_API_KEY
+  WEBHOOK_SECRET
+}
+
+enum Channel {
+  EMAIL
+  WHATSAPP
+  TELEGRAM
+}
+
+model User {
+  id           String   @id @default(cuid())
+  // Store lowercased; the unique index is case-sensitive.
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(STORE_OWNER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  stores       Store[]
+}
+
+model Store {
+  id            String   @id @default(cuid())
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  name          String
+  platform      Platform
+  domain        String
+  // Automation stays off until someone turns it on.
+  isActive      Boolean  @default(false)
+  aiEnabled     Boolean  @default(false)
+  cooldownHours Int      @default(24)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  secrets        StoreSecret[]
+  knowledge      StoreKnowledge[]
+  channelConfigs StoreChannelConfig[]
+  addons         StoreAddon[]
+  webhookEvents  WebhookEvent[]
+  supportLogs    SupportLog[]
+
+  @@unique([platform, domain])
+  @@index([ownerId])
+}
+
+// AES-256-GCM material only. A plain-text secret must never be stored.
+model StoreSecret {
+  id         String     @id @default(cuid())
+  storeId    String
+  store      Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  kind       SecretKind
+  ciphertext Bytes
+  iv         Bytes
+  authTag    Bytes
+  keyVersion Int
+  keyHint    String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@unique([storeId, kind])
+}
+
+model StoreKnowledge {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([storeId])
+}
+
+// Non-secret settings only; credentials belong in StoreSecret.
+model StoreChannelConfig {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel   Channel
+  isEnabled Boolean  @default(false)
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, channel])
+}
+
+model StoreAddon {
+  id        String    @id @default(cuid())
+  storeId   String
+  store     Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  addon     AddonKey
+  tier      AddonTier
+  isActive  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([storeId, addon])
+}
+
+// Idempotency ledger. The raw payload is deliberately not stored (customer data).
+model WebhookEvent {
+  id              String    @id @default(cuid())
+  storeId         String
+  store           Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  platform        Platform
+  externalEventId String
+  topic           String
+  receivedAt      DateTime  @default(now())
+  processedAt     DateTime?
+
+  @@unique([storeId, platform, externalEventId])
+  @@index([storeId, receivedAt])
+}
+
+model SupportLog {
+  id              String           @id @default(cuid())
+  storeId         String
+  store           Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  platform        Platform
+  status          SupportLogStatus
+  summary         String
+  customerMessage String?
+  aiReply         String?
+  reason          String?
+  createdAt       DateTime         @default(now())
+
+  @@index([storeId, createdAt, id])
+  @@index([storeId, status, createdAt, id])
+}
