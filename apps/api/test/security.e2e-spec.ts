@@ -118,6 +118,43 @@ describe.skipIf(!url)('Security core (e2e)', () => {
     });
   });
 
+  describe('stores API', () => {
+    let cookie: string;
+    const patch = (id: string, body: object) =>
+      http().patch(`/stores/${id}/kill-switch`).set('Cookie', cookie).set('Origin', WEB_ORIGIN).send(body);
+
+    beforeAll(async () => {
+      const response = await login({ email, password }).expect(200);
+      cookie = response.headers['set-cookie'][0].split(';')[0];
+    });
+
+    it('requires a session', () => http().get('/stores').expect(401));
+
+    it('lists only the signed-in owner’s stores, without internal fields', async () => {
+      const response = await http().get('/stores').set('Cookie', cookie).expect(200);
+      expect(response.body).toEqual([
+        { id: storeId, name: 'mine', platform: 'SHOPIFY', isActive: false, aiEnabled: false },
+      ]);
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
+
+    it('changes only the switch that was sent', async () => {
+      const response = await patch(storeId, { aiEnabled: true }).expect(200);
+      expect(response.body).toMatchObject({ isActive: false, aiEnabled: true });
+    });
+
+    it('does not let an owner switch another owner’s store', async () => {
+      await patch(otherStoreId, { isActive: true }).expect(404);
+      const other = await prisma.store.findUniqueOrThrow({ where: { id: otherStoreId } });
+      expect(other.isActive).toBe(false);
+    });
+
+    it('rejects an empty or unknown change', async () => {
+      await patch(storeId, {}).expect(400);
+      await patch(storeId, { ownerId: 'someone' }).expect(400);
+    });
+  });
+
   describe('webhooks', () => {
     // Spacing is deliberate: the signature must cover the exact bytes sent.
     const body = '{ "id": 1,   "total": "10.00" }';

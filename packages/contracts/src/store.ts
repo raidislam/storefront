@@ -12,6 +12,8 @@ export const storeSchema = z.object({
 });
 export type Store = z.infer<typeof storeSchema>;
 
+export const storeListSchema = z.array(storeSchema);
+
 export const updateKillSwitchRequestSchema = z
   .strictObject({
     isActive: z.boolean().optional(),
