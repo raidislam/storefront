@@ -1,29 +1,31 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { AppModule } from './../src/app.module.js';
+import { createTestApp } from './support/app.js';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+// Needs no database: nothing here reaches it.
+const UNUSED_DATABASE = 'postgresql://unused:unused@127.0.0.1:1/unused';
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+describe('App (e2e)', () => {
+  let app: INestApplication;
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    ({ app } = await createTestApp(UNUSED_DATABASE));
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('serves the public root route with security headers', async () => {
+    const response = await request(app.getHttpServer())
       .get('/')
       .expect(200)
       .expect('Hello World!');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 
-  afterEach(async () => {
-    await app.close();
-  });
+  it('requires a session by default', () =>
+    request(app.getHttpServer())
+      .get('/auth/me')
+      .expect(401, { code: 'UNAUTHORIZED', message: 'Authentication required' }));
 });
