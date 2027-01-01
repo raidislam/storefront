@@ -25,6 +25,13 @@ enum SupportLogStatus {
   FAILED
 }
 
+enum WebhookEventStatus {
+  PENDING
+  PROCESSED
+  SKIPPED
+  FAILED
+}
+
 enum AddonKey {
   DROPSHIPPING
 }
@@ -148,9 +155,12 @@ model WebhookEvent {
   topic           String
   receivedAt      DateTime  @default(now())
   processedAt     DateTime?
+  status          WebhookEventStatus @default(PENDING)
+  attempts        Int                @default(0)
 
   @@unique([storeId, platform, externalEventId])
   @@index([storeId, receivedAt])
+  @@index([status, attempts, receivedAt])
 }
 
 model SupportLog {
