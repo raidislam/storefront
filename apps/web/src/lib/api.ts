@@ -4,6 +4,9 @@ import {
   sessionUserSchema,
   storeListSchema,
   storeSchema,
+  supportLogDetailSchema,
+  type SupportLogListQuery,
+  supportLogListResponseSchema,
   type UpdateKillSwitchRequest,
 } from "contracts";
 
@@ -49,6 +52,18 @@ export const api = {
     await request("/auth/logout", "POST");
   },
   stores: async () => storeListSchema.parse(await request("/stores")),
+  supportLogs: async ({
+    storeId,
+    status,
+    cursor,
+  }: Pick<SupportLogListQuery, "storeId" | "status" | "cursor">) => {
+    const query = new URLSearchParams({ storeId });
+    if (status) query.set("status", status);
+    if (cursor) query.set("cursor", cursor);
+    return supportLogListResponseSchema.parse(await request(`/support-logs?${query}`));
+  },
+  supportLog: async (id: string) =>
+    supportLogDetailSchema.parse(await request(`/support-logs/${encodeURIComponent(id)}`)),
   updateKillSwitch: async (storeId: string, changes: UpdateKillSwitchRequest) =>
     storeSchema.parse(
       await request(`/stores/${encodeURIComponent(storeId)}/kill-switch`, "PATCH", changes),

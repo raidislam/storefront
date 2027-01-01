@@ -12,6 +12,7 @@ import { loggerOptions } from './logging/logger.options.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StoresModule } from './stores/stores.module.js';
+import { SupportLogsModule } from './support-logs/support-logs.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     RedisModule,
     AuthModule,
     StoresModule,
+    SupportLogsModule,
     WebhooksModule,
   ],
   controllers: [AppController],

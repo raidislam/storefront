@@ -4,12 +4,13 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { isUnauthorized } from "@/lib/api";
+import { loginPath } from "@/lib/return-path";
 
 function createQueryClient() {
   // A session can end at any time; a full navigation also drops all cached data.
   const onError = (error: unknown) => {
     if (isUnauthorized(error) && window.location.pathname !== "/login") {
-      window.location.replace("/login");
+      window.location.replace(loginPath(window.location.pathname));
     }
   };
   return new QueryClient({
