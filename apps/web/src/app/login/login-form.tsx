@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
+import { afterLoginPath } from "@/lib/return-path";
 
 export function LoginForm() {
   const form = useForm<LoginRequest>({
@@ -17,7 +18,7 @@ export function LoginForm() {
   const login = useMutation({
     mutationFn: api.login,
     // A full navigation, so nothing from an earlier session stays in memory.
-    onSuccess: () => window.location.replace("/"),
+    onSuccess: () => window.location.replace(afterLoginPath(window.location.search)),
   });
   const { errors } = form.formState;
   const busy = login.isPending || login.isSuccess;

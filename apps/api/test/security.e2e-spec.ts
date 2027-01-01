@@ -155,6 +155,82 @@ describe.skipIf(!url)('Security core (e2e)', () => {
     });
   });
 
+  describe('support logs API', () => {
+    let cookie: string;
+    const get = (path: string) => http().get(path).set('Cookie', cookie);
+    const ids = (body: { items: { id: string }[] }) => body.items.map((item) => item.id);
+
+    beforeAll(async () => {
+      const response = await login({ email, password }).expect(200);
+      cookie = response.headers['set-cookie'][0].split(';')[0];
+      // Two rows share a timestamp, so paging must fall back to the id.
+      const row = (id: string, target: string, second: number, status: 'SKIPPED' | 'FAILED') => ({
+        id: `${run}-${id}`,
+        storeId: target,
+        platform: 'SHOPIFY' as const,
+        status,
+        summary: id,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, second)),
+      });
+      await prisma.supportLog.createMany({
+        data: [
+          row('a', storeId, 1, 'SKIPPED'),
+          row('b', storeId, 2, 'FAILED'),
+          row('c', storeId, 2, 'SKIPPED'),
+          row('x', otherStoreId, 3, 'SKIPPED'),
+        ],
+      });
+    });
+
+    it('requires a session', () => http().get(`/support-logs?storeId=${storeId}`).expect(401));
+
+    it('pages newest first without repeating or losing rows', async () => {
+      const first = await get(`/support-logs?storeId=${storeId}&limit=2`).expect(200);
+      expect(ids(first.body)).toEqual([`${run}-c`, `${run}-b`]);
+      expect(first.headers['cache-control']).toBe('no-store');
+      const rest = await get(
+        `/support-logs?storeId=${storeId}&limit=2&cursor=${first.body.nextCursor}`,
+      ).expect(200);
+      expect(ids(rest.body)).toEqual([`${run}-a`]);
+      expect(rest.body.nextCursor).toBeNull();
+    });
+
+    it('filters by status', async () => {
+      const response = await get(`/support-logs?storeId=${storeId}&status=FAILED`).expect(200);
+      expect(ids(response.body)).toEqual([`${run}-b`]);
+    });
+
+    it('returns one log with its detail fields', async () => {
+      const response = await get(`/support-logs/${run}-a`).expect(200);
+      expect(response.body).toEqual({
+        id: `${run}-a`,
+        storeId,
+        platform: 'SHOPIFY',
+        status: 'SKIPPED',
+        summary: 'a',
+        customerMessage: null,
+        aiReply: null,
+        reason: null,
+        createdAt: '2026-01-01T00:00:01.000Z',
+      });
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
+
+    it('hides another owner’s logs', async () => {
+      await get(`/support-logs?storeId=${otherStoreId}`).expect(404);
+      const theirs = await get(`/support-logs/${run}-x`).expect(404);
+      const missing = await get('/support-logs/no-such-log').expect(404);
+      expect(theirs.body).toEqual(missing.body);
+    });
+
+    it('rejects a query outside the contract', async () => {
+      await get('/support-logs').expect(400);
+      await get(`/support-logs?storeId=${storeId}&limit=101`).expect(400);
+      await get(`/support-logs?storeId=${storeId}&status=OPEN`).expect(400);
+      await get(`/support-logs?storeId=${storeId}&cursor=nonsense`).expect(400);
+    });
+  });
+
   describe('webhooks', () => {
     // Spacing is deliberate: the signature must cover the exact bytes sent.
     const body = '{ "id": 1,   "total": "10.00" }';
