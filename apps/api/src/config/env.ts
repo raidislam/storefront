@@ -17,6 +17,8 @@ export const envSchema = z
     ENCRYPTION_KEY_VERSION: z.coerce.number().int().positive().default(1),
     WEB_ORIGIN: z.url().default('http://localhost:3000'),
     SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(28_800),
+    // Pause between webhook worker runs; 0 turns the worker off.
+    WORKER_INTERVAL_MS: z.coerce.number().int().min(0).default(5000),
     // Number of reverse proxies in front of the API (0 = none).
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   })

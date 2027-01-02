@@ -14,6 +14,7 @@ import { RedisModule } from './redis/redis.module.js';
 import { StoresModule } from './stores/stores.module.js';
 import { SupportLogsModule } from './support-logs/support-logs.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
+import { WorkerModule } from './worker/worker.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     StoresModule,
     SupportLogsModule,
     WebhooksModule,
+    WorkerModule,
   ],
   controllers: [AppController],
   providers: [

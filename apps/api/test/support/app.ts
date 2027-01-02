@@ -15,6 +15,8 @@ export async function createTestApp(databaseUrl: string) {
     WEB_ORIGIN,
     SESSION_TTL_SECONDS: '600',
     TRUST_PROXY: '1',
+    // Tests call the processor themselves.
+    WORKER_INTERVAL_MS: '0',
   });
   const { AppModule } = await import('../../src/app.module.js');
   const { configureApp } = await import('../../src/app.setup.js');
